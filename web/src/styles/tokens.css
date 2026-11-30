@@ -2,11 +2,9 @@
   color-scheme: light;
 
   --bg-canvas: #f5f5f7;
-  --bg-canvas-pure: #ffffff;
   --bg-rail: rgba(255, 255, 255, 0.78);
   --bg-surface: #ffffff;
   --bg-elevated: #f8fafc;
-  --bg-subtle: #f1f5f9;
   --bg-input: #ffffff;
   --bg-code: #1d1d1f;
 
@@ -44,7 +42,6 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-pill: 9999px;
-  --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 24px;
 

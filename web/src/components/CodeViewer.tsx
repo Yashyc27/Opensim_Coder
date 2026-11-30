@@ -13,7 +13,7 @@ interface CodeViewerProps {
   downloadName?: string;
 }
 
-export function artifactFileMeta(artifactType: ArtifactType): {
+function artifactFileMeta(artifactType: ArtifactType): {
   language: string;
   ext: string;
   mime: string;
