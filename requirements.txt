@@ -1,8 +1,7 @@
-# OpenSim-Coder web backend, API server, and fallback Streamlit UI
+# OpenSim-Coder web backend and FastAPI server
 fastapi>=0.115
 uvicorn>=0.30
 python-multipart>=0.0.9
-streamlit>=1.39
 
 # Local Hugging Face inference
 torch>=2.4

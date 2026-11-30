@@ -44,7 +44,6 @@ flowchart LR
   - **Python Studio:** Generate OpenSim 4.6 Python API or biomechanics scripts verified statically with `ast.parse` and hallucinated-API call checks without code execution.
   - **Model Comparison & Evaluation Bench:** Compare Base vs. Fine-Tuned models side by side, run the bundled 5-case held-out benchmark (`data/examples/opensim_benchmark_5.jsonl`) or custom JSONL, inspect interactive charts, and export CSV/JSON reports.
   - **Settings & QLoRA Adapters:** Persist decoding/cache preferences, safely import Colab LoRA `.zip` archives (`import_adapter_zip()` with Zip-Slip & 250 MB guards), or run local 4-bit QLoRA fine-tuning on CUDA.
-- **Legacy Streamlit Fallback (`frontend/app.py`):** Still supported using the same shared `opensim_coder` core package.
 - **Google Colab Free Tier Pipeline (`OpenSim_Coder_Colab.ipynb`):**
   - End-to-end 16-cell notebook for Free Tier T4 GPUs: dependency install, `50`-example QLoRA training (`MAX_SEQ_LENGTH = 1024`, `r=8`, `alpha=16`), merged `float16` evaluation, comparison charts, and `.zip` adapter export.
 
@@ -59,8 +58,6 @@ data/
     opensim_train_50.jsonl            50 curated OpenSim 4.6 training examples
     opensim_benchmark_5.jsonl         5 held-out benchmark tasks (zero train overlap)
   uploads/                            Local upload scratch directory (gitignored)
-frontend/
-  app.py                              Optional Streamlit fallback UI
 src/opensim_coder/
   api.py                              FastAPI REST backend & production SPA server
   config.py                           Paths, model ID, and byte/example limits
@@ -126,8 +123,6 @@ uvicorn opensim_coder.api:app --reload --port 8000
 cd web
 npm run dev
 ```
-
-*(Optional Streamlit fallback: `streamlit run frontend/app.py`)*
 
 ### 2. Training in Google Colab Free Tier (`T4 GPU`)
 

@@ -12,7 +12,6 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "python-multipart>=0.0.9",
-    "streamlit>=1.39",
     "torch>=2.4",
     "transformers>=4.46",
     "safetensors>=0.4",

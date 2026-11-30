@@ -209,8 +209,10 @@ class TestDatasetsRepairAndAdapters(unittest.TestCase):
                 loaded = load_app_settings()
                 self.assertEqual(loaded["max_new_tokens"], 512)
 
-    def test_frontend_and_colab_notebook_syntax(self) -> None:
-        ast.parse((ROOT / "frontend" / "app.py").read_text(encoding="utf-8"), filename="frontend/app.py")
+    def test_web_and_colab_notebook_syntax(self) -> None:
+        ast.parse((ROOT / "src" / "opensim_coder" / "api.py").read_text(encoding="utf-8"), filename="src/opensim_coder/api.py")
+        self.assertTrue((ROOT / "web" / "package.json").is_file())
+        self.assertTrue((ROOT / "web" / "src" / "App.tsx").is_file())
         nb = json.loads((ROOT / "OpenSim_Coder_Colab.ipynb").read_text(encoding="utf-8"))
         self.assertEqual(len(nb["cells"]), 16)
         for idx, cell in enumerate(nb["cells"]):
