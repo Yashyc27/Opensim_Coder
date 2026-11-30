@@ -1,0 +1,19 @@
+# OpenSim-Coder web backend, API server, and fallback Streamlit UI
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+streamlit>=1.39
+
+# Local Hugging Face inference
+torch>=2.4
+transformers>=4.45
+safetensors>=0.4
+
+# LoRA / QLoRA adapter loading and training
+accelerate>=0.34
+peft>=0.13
+bitsandbytes>=0.50
+
+# OpenSim XML parsing, data tables, and validation
+lxml>=5.2
+pandas>=2.0
