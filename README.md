@@ -1,30 +1,61 @@
+<div align="center">
+
+<img src="web/public/favicon.svg" width="56" height="56" alt="OpenSim-Coder icon" />
+
 # OpenSim-Coder
 
-**OpenSim-Coder** is a full-stack domain-specific coding workbench for **OpenSim 4.6** biomechanics powered by a **FastAPI REST backend**, a **React + TypeScript frontend**, **`Qwen/Qwen2.5-Coder-3B-Instruct`**, **4-bit QLoRA fine-tuning**, and **hardened `lxml` / `ast` static validation**.
+**Domain-tuned `Qwen2.5-Coder-3B` workbench for OpenSim 4.6 `.osim` XML & Python synthesis with 4-bit QLoRA, hardened static guardrails, FastAPI, and React.**
 
-It uses real Hugging Face inference (`transformers` + `peft` + `bitsandbytes`). There are no mocked generations, paid APIs, or automatic code execution.
+[![CI](https://github.com/Yashyc27/Opensim_Coder/actions/workflows/ci.yml/badge.svg)](https://github.com/Yashyc27/Opensim_Coder/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
+[![Model](https://img.shields.io/badge/Model-Qwen2.5--Coder--3B-6D28D9?logo=huggingface&logoColor=white)](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct)
+
+[Benchmark Results](#benchmark-results) · [Architecture](#architecture) · [Workbench Modules](#workbench-modules) · [Quickstart](#quickstart) · [API & Structure](#api-overview) · [Validation Scope](#validation-scope-safety--licensing)
+
+</div>
+
+<p align="center">
+  <img src="docs/xml-studio.png" width="880" alt="OpenSim-Coder React and FastAPI workbench showing OpenSim XML Studio and top bar navigation" />
+</p>
+
+> Uses real Hugging Face inference (`transformers` + `peft` + `bitsandbytes`). No mocked LLM generations, paid external APIs, or automatic execution of generated Python scripts.
 
 ---
 
-## Measured Colab Free Tier Benchmark (`T4 GPU`, `5` Held-Out Tasks)
+## Benchmark Results
 
-Evaluated blindly across `5` unseen tasks (`2` `.osim` XML models, `2` OpenSim Python API scripts, `1` biomechanics math function; zero overlap with the `50` training examples) in `float16` on Google Colab Free Tier (`15 GB` T4 GPU) using [OpenSim_Coder_Colab.ipynb](OpenSim_Coder_Colab.ipynb):
+Evaluated blindly on **Google Colab Free Tier (`15 GB` T4 GPU)** across **`5` unseen OpenSim 4.6 tasks** (`2` `.osim` XML models, `2` OpenSim Python API scripts, `1` biomechanics math helper; zero overlap with the `50` training examples) using [OpenSim_Coder_Colab.ipynb](OpenSim_Coder_Colab.ipynb) with merged `float16` weights:
 
-| Model | Cases | Exact-Match (%) | First-Try Pass (%) | XML Pass (%) | Python Syntax (%) | Repairs Used | Mean Latency (s) |
+| Highlight | Base Model (`Qwen2.5-Coder-3B`) | Fine-Tuned (`50`-ex QLoRA, `fp16`) | Delta |
+|---|---:|---:|---:|
+| **Exact-Match Accuracy** | `0.0%` | **`100.0%`** | **`+100.0 pts`** |
+| **First-Try Static Pass** | `40.0%` | **`100.0%`** | **`+60.0 pts`** |
+| **Mean Inference Latency** | `12.05 s` | **`6.38 s`** | **`-47.1%`** |
+
+| Model Configuration | Cases | Exact-Match | First-Try Pass | XML Pass | Python Syntax | Repairs Used | Mean Latency |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **Base Model** (`Qwen2.5-Coder-3B`) | 5 | 0.0% | 40.0% | 0.0% | 100.0% | 2 | 12.05 s |
 | **Fine-Tuned Model** (`50`-ex QLoRA, merged `fp16`) | 5 | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **0** | **6.38 s** |
 
-- **XML Schema Recovery:** Base Model emitted invalid attribute-style XML (`<Body Name="..." Mass="..." MassCenter="-0.2 0 0"/>`) without `<objects>` or `<socket_parent_frame>`, whereas the Fine-Tuned Model emitted valid OpenSim 4.6 `<OpenSimDocument Version="40600">` XML with exact parameters.
-- **API & Latency Gains:** Fine-tuning eliminated hallucinated calls (`osim.Motion`, `setPathPoints()`), raised first-try static pass rate by **`+60.0` percentage points**, and reduced mean inference latency by **`47.1%`** (`12.05s → 6.38s`) after folding LoRA weights via `merge_and_unload()`.
+<details>
+<summary><strong>What changed after fine-tuning: XML schema recovery &amp; API precision</strong></summary>
+
+- **OpenSim 4.6 `.osim` Serialization:** Zero-shot Base outputs used invalid attribute-heavy XML (`<Body Name="..." Mass="..." MassCenter="-0.2 0 0"/>`) missing `<objects>` wrappers and `<socket_parent_frame>` sockets. Fine-tuning recovered exact `<OpenSimDocument Version="40600">` component trees on the first try.
+- **Hallucinated API Elimination:** Stopped non-existent OpenSim 4.6 calls (`osim.Motion`, `osim.Trajectory`, `.setPathPoints()`), passing static AST + API checks with `0` repair retries.
+- **Latency Reduction:** Folding LoRA weights with `merge_and_unload()` cut mean generation latency per case from `12.05 s` to `6.38 s`.
+
+</details>
 
 ---
 
-## System Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
-    UI["React + TypeScript SPA<br/>(web/ or Vite Dev Server)"] -->|"/api/* JSON & Multipart"| API["FastAPI Server<br/>(opensim_coder.api)"]
+    UI["React 19 + TypeScript + GSAP SPA<br/>(web/ or Vite Dev Server)"] -->|"/api/* JSON & Multipart"| API["FastAPI Server<br/>(opensim_coder.api)"]
     API --> P["Domain Prompt Builder<br/>(SI units, radians, OpenSim 4.6 rules)"]
     P --> M["Qwen2.5-Coder-3B-Instruct<br/>(Base or QLoRA Adapter)"]
     M --> E["extract_code_block()<br/>(Strip Markdown fences & preamble)"]
@@ -36,56 +67,30 @@ flowchart LR
 
 ---
 
-## Key Features
+## Workbench Modules
 
-- **Production Full-Stack Website (`web/` + `src/opensim_coder/api.py`):**
-  - **Dashboard:** Runtime accelerator status, active model/adapter cache management, workspace navigation, and verified Colab Free Tier T4 benchmark charts.
-  - **XML Studio:** Generate OpenSim 4.6 `.osim` XML, auto-repair once on static warnings/errors, or inspect existing XML/XSD files with hardened `lxml` (`resolve_entities=False`, `no_network=True`).
-  - **Python Studio:** Generate OpenSim 4.6 Python API or biomechanics scripts verified statically with `ast.parse` and hallucinated-API call checks without code execution.
-  - **Model Comparison & Evaluation Bench:** Compare Base vs. Fine-Tuned models side by side, run the bundled 5-case held-out benchmark (`data/examples/opensim_benchmark_5.jsonl`) or custom JSONL, inspect interactive charts, and export CSV/JSON reports.
-  - **Settings & QLoRA Adapters:** Persist decoding/cache preferences, safely import Colab LoRA `.zip` archives (`import_adapter_zip()` with Zip-Slip & 250 MB guards), or run local 4-bit QLoRA fine-tuning on CUDA.
-- **Google Colab Free Tier Pipeline (`OpenSim_Coder_Colab.ipynb`):**
-  - End-to-end 16-cell notebook for Free Tier T4 GPUs: dependency install, `50`-example QLoRA training (`MAX_SEQ_LENGTH = 1024`, `r=8`, `alpha=16`), merged `float16` evaluation, comparison charts, and `.zip` adapter export.
+| Module | Route | Capabilities |
+|---|---|---|
+| **Dashboard** | `/` | Hardware/CUDA diagnostics, active session weight cache control, workspace tour, and reference Colab T4 benchmark visualizations. |
+| **XML Studio** | `/xml` | Generate `.osim` 4.6 models with auto-repair (`generate_with_repair()`), inspect existing XML/XSD files, check muscle `GeometryPath` (`>= 2` points) and radian units. |
+| **Python Studio** | `/python` | Synthesize OpenSim 4.6 Python API & helper scripts checked with `ast.parse` and hallucinated-API call detection (`_INVALID_OPENSIM_CALLS`). |
+| **Model Comparison** | `/compare` | Run identical specs side by side on Base vs. LoRA weights with latency deltas and normalized exact-match checks. |
+| **Evaluation Bench** | `/evaluation` | Execute the bundled 5-case benchmark or custom `.jsonl` suites, view summary charts, inspect per-case diffs, and export CSV/JSON. |
+| **Settings & QLoRA** | `/settings` | Persist decoding/cache config, safely import Colab LoRA `.zip` archives (`250 MB` / Zip-Slip checks), and run CUDA 4-bit QLoRA training. |
 
----
+### Built-In Security & Guardrails
 
-## Project Layout
-
-```text
-.github/workflows/ci.yml              Automated unittest CI on Python 3.11 & 3.12
-data/
-  examples/
-    opensim_train_50.jsonl            50 curated OpenSim 4.6 training examples
-    opensim_benchmark_5.jsonl         5 held-out benchmark tasks (zero train overlap)
-  uploads/                            Local upload scratch directory (gitignored)
-src/opensim_coder/
-  api.py                              FastAPI REST backend & production SPA server
-  config.py                           Paths, model ID, and byte/example limits
-  evaluation.py                       Benchmark parser, summarizer & normalized exact match
-  finetuning.py                       4-bit QLoRA training pipeline (transformers v4/v5)
-  hardware.py                         CUDA, VRAM, and bitsandbytes detection
-  model.py                            HF loading, prompts, LoRA merging & repair loop
-  settings.py                         Persistent settings, adapter discovery & zip importer
-  training_data.py                    Instruction/chat JSONL parser & validator
-  validation.py                       OpenSim 4.6 XML/muscle/unit & Python AST/API checks
-  xml_validation.py                   Hardened lxml & optional XSD validator
-tests/
-  test_api.py                         FastAPI integration & security tests
-  test_opensim_coder.py               Core validation, dataset & QLoRA unit tests
-web/                                  React + TypeScript + Vite production frontend
-OpenSim_Coder_Colab.ipynb             Google Colab Free Tier notebook
-OpenSim_Coder_Expt8_Presentation.pptx Experiment 8 bright-theme presentation deck
-pyproject.toml                        PEP 621 package configuration
-requirements.txt                      Runtime dependencies
-```
+- **Hardened XML Parsing (`lxml`):** Disables external entities (`resolve_entities=False`), DTD loading (`load_dtd=False`), network fetches (`no_network=True`), and huge trees (`huge_tree=False`).
+- **Safe Adapter & Upload Boundaries:** `import_adapter_zip()` rejects path traversal (`Zip-Slip`) and enforces a `250 MB` uncompressed ceiling; `resolve_authorized_adapter()` restricts loaded weights strictly to configured adapter directories.
+- **No Code Execution:** Generated scripts and `.osim` files are checked statically without importing or executing untrusted LLM output.
 
 ---
 
 ## Quickstart
 
-### 1. Local Installation & Tests
+### 1. Local Setup & Verification
 
-Use Python 3.10 or newer:
+Requires **Python 3.10+** and **Node.js 20+** (tested with Python `3.14` and Node `26`):
 
 ```powershell
 python -m venv .venv
@@ -95,13 +100,15 @@ python -m pip install -r requirements.txt
 python -m pip install -e . --no-deps
 ```
 
-Run the automated test suite (runs without GPU or internet access):
+Run all offline unit and FastAPI security tests (`15` tests, no GPU or network required):
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-Build and run the **React + FastAPI production website** (single server on `http://127.0.0.1:8000`):
+### 2. Run the Full-Stack App
+
+**Single-Server Production Mode** (`http://127.0.0.1:8000` UI + `/api/docs` Swagger):
 
 ```powershell
 cd web
@@ -112,28 +119,91 @@ $env:PYTHONPATH="src"
 uvicorn opensim_coder.api:app --host 127.0.0.1 --port 8000
 ```
 
-Or run in **development mode** with Vite hot-reload (`http://127.0.0.1:5173` proxying `/api/*` to FastAPI):
+**Development Mode** (`http://127.0.0.1:5173` Vite HMR proxying `/api/*` to FastAPI):
 
 ```powershell
-# Terminal 1: FastAPI API
+# Terminal 1 — FastAPI API
 $env:PYTHONPATH="src"
 uvicorn opensim_coder.api:app --reload --port 8000
 
-# Terminal 2: React Dev Server
+# Terminal 2 — React Dev Server
 cd web
 npm run dev
 ```
 
-### 2. Training in Google Colab Free Tier (`T4 GPU`)
+### 3. Train on Google Colab Free Tier (`T4 GPU`)
 
-1. Open `OpenSim_Coder_Colab.ipynb` in Google Colab and select **Runtime → Change runtime type → T4 GPU**.
-2. Run all cells to train a 4-bit QLoRA adapter on the `50` curated examples (or upload your own `.jsonl`) and run the merged `float16` evaluation.
-3. Set `DOWNLOAD_ADAPTER_ZIP = True` to download the adapter `.zip`, then import it into your local app via **Settings → Import LoRA adapter (.zip from Colab)**.
+1. Open [OpenSim_Coder_Colab.ipynb](OpenSim_Coder_Colab.ipynb) in Google Colab and switch to **Runtime → Change runtime type → T4 GPU**.
+2. Run all cells to fine-tune a 4-bit QLoRA adapter on the `50` curated examples (`MAX_SEQ_LENGTH = 1024`, `r=8`, `alpha=16`), run merged `fp16` benchmarking, and inspect comparative charts.
+3. Enable `DOWNLOAD_ADAPTER_ZIP = True` to export the adapter `.zip`, then import it locally via **Settings → Import Colab LoRA Adapter (.zip)**.
+
+---
+
+## API Overview
+
+<details>
+<summary><strong>FastAPI Endpoints (<code>src/opensim_coder/api.py</code>)</strong></summary>
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Service health check and built React bundle status |
+| `GET` | `/api/overview` | Accelerator info, settings, discovered adapters, presets & benchmark data |
+| `POST` | `/api/model/unload` | Release cached Hugging Face weights from RAM/VRAM |
+| `POST` | `/api/generate` | Generate `.osim` XML or Python with optional static-feedback auto-repair |
+| `POST` | `/api/xml/validate` | Hardened `lxml` well-formedness, optional XSD, and OpenSim 4.6 checks |
+| `POST` | `/api/compare` | Side-by-side inference comparing Base Model vs. selected LoRA adapter |
+| `GET` | `/api/examples/benchmark` | Load bundled 5-case disjoint held-out benchmark (`opensim_benchmark_5.jsonl`) |
+| `POST` | `/api/evaluate/parse` | Validate uploaded custom benchmark `.jsonl` files |
+| `POST` | `/api/evaluate` | Run full benchmark evaluation and return aggregated summary rows |
+| `GET` | `/api/examples/training` | Summarize bundled 50-example starter training corpus |
+| `POST` | `/api/training/validate` | Validate uploaded `.jsonl` training conversations before QLoRA |
+| `POST` | `/api/training/run` | Launch local 4-bit QLoRA adapter training (requires CUDA + `bitsandbytes`) |
+| `GET` / `PUT` | `/api/settings` | Read or persist cache paths, search directories, and decoding settings |
+| `POST` | `/api/adapters/import` | Safely extract Colab-exported `.zip` PEFT LoRA weights |
+
+</details>
+
+<details>
+<summary><strong>Project Layout</strong></summary>
+
+```text
+.github/workflows/ci.yml              Automated Python unit/API CI & React production build check
+data/
+  examples/
+    opensim_train_50.jsonl            50 curated OpenSim 4.6 training examples
+    opensim_benchmark_5.jsonl         5 held-out benchmark tasks (zero train overlap)
+  uploads/                            Local upload scratch directory (gitignored)
+docs/
+  xml-studio.png                      Live UI screenshot captured from FastAPI + React build
+src/opensim_coder/
+  api.py                              FastAPI REST API & production SPA server
+  config.py                           Paths, model ID, and upload/sequence limits
+  evaluation.py                       Benchmark JSONL parser, summarizer & exact match
+  finetuning.py                       4-bit QLoRA training pipeline (transformers v4/v5)
+  hardware.py                         CUDA, VRAM, and bitsandbytes inspection
+  model.py                            HF loading, prompts, LoRA merging & repair loop
+  settings.py                         Persistent settings, adapter discovery & zip importer
+  training_data.py                    Instruction/chat JSONL parser & validator
+  validation.py                       OpenSim 4.6 XML/muscle/unit & Python AST/API checks
+  xml_validation.py                   Hardened lxml & optional XSD validator
+tests/
+  test_api.py                         FastAPI integration & security boundary tests
+  test_opensim_coder.py               Core validation, dataset & QLoRA unit tests
+web/                                  React 19 + TypeScript + Vite + GSAP frontend
+OpenSim_Coder_Colab.ipynb             Google Colab Free Tier T4 fine-tuning & eval notebook
+OpenSim_Coder_Expt8_Presentation.pptx Experiment 8 bright-theme presentation deck
+pyproject.toml                        PEP 621 package metadata
+requirements.txt                      Python runtime dependencies
+```
+
+</details>
 
 ---
 
 ## Validation Scope, Safety & Licensing
 
-- **Static checks != runtime verification:** Passing `lxml` and `ast.parse` checks confirms well-formedness, OpenSim 4.6 structure/units, and Python syntax; it does not prove a model simulates cleanly in the OpenSim 4.6 C++/Python runtime. Generated scripts are never executed automatically by this application.
-- **Data governance:** Use only synthetic or authorized de-identified biomechanics data.
-- **Model license:** Base model is [Qwen/Qwen2.5-Coder-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct). Review its license before redistribution or commercial use.
+> [!IMPORTANT]
+> Passing `lxml` and `ast.parse` static checks confirms structural well-formedness, OpenSim 4.6 XML conventions/units, and valid Python syntax; it does **not** guarantee that a generated model runs error-free inside the C++/Python OpenSim simulation engine.
+
+- **Data Governance:** Use only synthetic or authorized de-identified biomechanics data when fine-tuning adapters locally or in Colab.
+- **Model License:** Powered by [Qwen/Qwen2.5-Coder-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct). Review its license terms prior to redistribution or commercial deployment.
