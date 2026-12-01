@@ -13,12 +13,12 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 [![Model](https://img.shields.io/badge/Model-Qwen2.5--Coder--3B-6D28D9?logo=huggingface&logoColor=white)](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct)
 
-[Benchmark Results](#benchmark-results) · [Architecture](#architecture) · [Workbench Modules](#workbench-modules) · [Quickstart](#quickstart) · [API & Structure](#api-overview) · [Validation Scope](#validation-scope-safety--licensing)
+[Benchmark Results](#benchmark-results) · [Architecture](#architecture) · [Workbench Pages](#workbench-pages) · [Quickstart](#quickstart) · [API & Structure](#api-overview) · [Validation Scope](#validation-scope-safety--licensing)
 
 </div>
 
 <p align="center">
-  <img src="docs/xml-studio.png" width="880" alt="OpenSim-Coder React and FastAPI workbench showing OpenSim XML Studio and top bar navigation" />
+  <img src="docs/dashboard.png" width="880" alt="OpenSim-Coder Workbench Dashboard showing top navigation, hardware diagnostics, and session status" />
 </p>
 
 > Uses real Hugging Face inference (`transformers` + `peft` + `bitsandbytes`). No mocked LLM generations, paid external APIs, or automatic execution of generated Python scripts.
@@ -67,16 +67,57 @@ flowchart LR
 
 ---
 
-## Workbench Modules
+## Workbench Pages
 
-| Module | Route | Capabilities |
-|---|---|---|
-| **Dashboard** | `/` | Hardware/CUDA diagnostics, active session weight cache control, workspace tour, and reference Colab T4 benchmark visualizations. |
-| **XML Studio** | `/xml` | Generate `.osim` 4.6 models with auto-repair (`generate_with_repair()`), inspect existing XML/XSD files, check muscle `GeometryPath` (`>= 2` points) and radian units. |
-| **Python Studio** | `/python` | Synthesize OpenSim 4.6 Python API & helper scripts checked with `ast.parse` and hallucinated-API call detection (`_INVALID_OPENSIM_CALLS`). |
-| **Model Comparison** | `/compare` | Run identical specs side by side on Base vs. LoRA weights with latency deltas and normalized exact-match checks. |
-| **Evaluation Bench** | `/evaluation` | Execute the bundled 5-case benchmark or custom `.jsonl` suites, view summary charts, inspect per-case diffs, and export CSV/JSON. |
-| **Settings & QLoRA** | `/settings` | Persist decoding/cache config, safely import Colab LoRA `.zip` archives (`250 MB` / Zip-Slip checks), and run CUDA 4-bit QLoRA training. |
+OpenSim-Coder is organized into six client-routed workspace pages sharing a persistent top bar to switch between `Base Model` and discovered `Fine-Tuned` LoRA adapters and monitor runtime hardware/backend status:
+
+### 1. Dashboard (`/`)
+
+Entry workspace displaying active model selection (`Base Model` or selected LoRA adapter), local hardware diagnostics (`CPU` or CUDA GPU detection), discovered adapter count, and `Model Session Cache` controls (including manual weight unload via `/api/model/unload`). Also includes a scrollable `Workspaces` quick-launch strip and the reference Colab Free Tier T4 benchmark charts.
+
+<p align="center">
+  <img src="docs/dashboard.png" width="860" alt="Dashboard page showing Workbench hero, hardware diagnostics strip, and workspace quick links" />
+</p>
+
+### 2. XML Studio (`/xml`)
+
+Synthesizes `OpenSim 4.6 .osim model XML` from biomechanics preset templates or custom natural-language specifications (plus optional snippet/trace context) with single-retry auto-repair (`generate_with_repair()`). Outputs receive deterministic static validation across `XML syntax`, `OpenSim structure`, `Biomechanics components`, `Muscle parameters` (`GeometryPath >= 2` path points), and `Degree/radian review`, alongside a collapsible standalone `.osim` / `.xml` + optional `.xsd` file inspector.
+
+<p align="center">
+  <img src="docs/xml-studio.png" width="860" alt="XML Studio page with biomechanics preset selector, task input, and validation panel" />
+</p>
+
+### 3. Python Studio (`/python`)
+
+Generates either `OpenSim 4.6 Python API script` code (inverse kinematics, forward dynamics, analysis) or `General Python code` from presets or custom prompts without ever executing untrusted output. Runs static `ast.parse` verification, detects non-existent OpenSim API calls (`_INVALID_OPENSIM_CALLS`, such as `osim.Motion()`, `osim.Trajectory()`, and `.setPathPoints()`), surfaces radian conversion notes, and supports single-retry diagnostic repair.
+
+<p align="center">
+  <img src="docs/python-studio.png" width="860" alt="Python Studio page with target script type selector, prompt inputs, and AST verification status" />
+</p>
+
+### 4. Comparison (`/compare`)
+
+Evaluates one shared prompt, optional context, artifact type, and optional repair pass sequentially on both Base `Qwen2.5-Coder-3B` and a selected LoRA adapter side by side. When an optional reference output is supplied, computes whitespace-normalized `EXACT MATCH` / `MISMATCH` badges alongside latency deltas (`Fine-Tuned minus Base`, load excluded) and full validation breakdowns for both runs.
+
+<p align="center">
+  <img src="docs/comparison.png" width="860" alt="Model Comparison page for side-by-side Base vs. Fine-Tuned inference and latency comparison" />
+</p>
+
+### 5. Evaluation Bench (`/evaluation`)
+
+Runs reproducible inference across either the bundled 5-case OpenSim 4.6 held-out benchmark (`opensim_benchmark_5.jsonl`, zero training overlap) or uploaded custom `.jsonl` suites with a collapsible case preview. Produces aggregated summary tables, validation and latency bar charts, expandable per-case reference vs. generated code diffs, and `CSV` / `JSON` exports.
+
+<p align="center">
+  <img src="docs/evaluation.png" width="860" alt="Evaluation Bench page with bundled benchmark toggle, custom JSONL uploader, and benchmark runner" />
+</p>
+
+### 6. Settings & QLoRA (`/settings`)
+
+Configures and persists Hugging Face cache paths, LoRA adapter search directories, generation parameters (`max_new_tokens` 32 to 2048, `temperature` 0.00 to 1.00), and 4-bit NF4 loading preferences. Also provides safe Colab LoRA `.zip` archive import into `models/adapters/` (with Zip-Slip path-traversal and `250 MB` uncompressed size limits), training `.jsonl` dataset validation, and local 4-bit QLoRA training controls on CUDA hardware.
+
+<p align="center">
+  <img src="docs/settings.png" width="860" alt="Settings & QLoRA page for decoding preferences, Colab adapter import, and local fine-tuning" />
+</p>
 
 ### Built-In Security & Guardrails
 
@@ -174,7 +215,12 @@ data/
     opensim_benchmark_5.jsonl         5 held-out benchmark tasks (zero train overlap)
   uploads/                            Local upload scratch directory (gitignored)
 docs/
-  xml-studio.png                      Live UI screenshot captured from FastAPI + React build
+  dashboard.png                       Dashboard page screenshot
+  xml-studio.png                      XML Studio page screenshot
+  python-studio.png                   Python Studio page screenshot
+  comparison.png                      Model Comparison page screenshot
+  evaluation.png                      Evaluation Bench page screenshot
+  settings.png                        Settings & QLoRA page screenshot
 src/opensim_coder/
   api.py                              FastAPI REST API & production SPA server
   config.py                           Paths, model ID, and upload/sequence limits
